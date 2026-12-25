@@ -1,324 +1,222 @@
 import SwiftUI
 
-/// Root screen. Merges the old ContentView (main menu) + GameSetupView
-/// (setup sheet) into one screen: variant / players / difficulty are picked
-/// directly here, and "Play" goes straight into the game — matching the
-/// Android home screen layout (individually-tappable outlined buttons for
-/// each choice, not segmented pickers).
+func levelName(_ l: Int) -> String { k(["easy", "medium", "hard", "master"][max(0, min(3, l))]) }
+
+/// A wide button in the colours of the table.
+struct Wide: View {
+    let icon: String
+    let text: String
+    var badge: String? = nil
+    var primary = false
+    @ObservedObject private var theme = Theme.shared
+    var body: some View {
+        let ui = theme.ui
+        HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 26)
+            Text(text).fontWeight(.semibold).multilineTextAlignment(.leading)
+            Spacer(minLength: 4)
+            if let b = badge { Text(b).font(.subheadline.bold()).foregroundStyle(primary ? ui.onAccent : ui.accent) }
+            if !primary { Image(systemName: "chevron.forward").font(.caption).opacity(0.6) }
+        }
+        .foregroundStyle(primary ? ui.onAccent : ui.text)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .background(RoundedRectangle(cornerRadius: 12).fill(primary ? ui.accent : ui.panel.opacity(0.82)))
+    }
+}
+
+struct Chips: View {
+    let title: String
+    let items: [(String, Bool, () -> Void)]
+    @ObservedObject private var theme = Theme.shared
+    var body: some View {
+        let ui = theme.ui
+        VStack(alignment: .leading, spacing: 8) {
+            if !title.isEmpty { Text(title).font(.subheadline.bold()).foregroundStyle(ui.text) }
+            HStack(spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, i in
+                    Button { i.2(); Sfx.shared.play("tick") } label: {
+                        Text(i.0).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                            .foregroundStyle(i.1 ? ui.onAccent : ui.text)
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(i.1 ? ui.accent : ui.panel.opacity(0.82)))
+                    }
+                    .accessibilityAddTraits(i.1 ? .isSelected : [])
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Options of the next game: the four games as big buttons, the level is chosen by a tile, from 1|1 up to 6|6.
+struct OptionsPicker: View {
+    @Binding var o: Store.Options
+    @ObservedObject private var lang = AppLang.shared
+    @ObservedObject private var theme = Theme.shared
+    var body: some View {
+        let ui = theme.ui
+        VStack(spacing: 16) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                ForEach(Variant.allCases, id: \.self) { v in
+                    let on = o.variant == v
+                    Button { o.variant = v; Sfx.shared.play("tick") } label: {
+                        HStack(spacing: 10) {
+                            Group {
+                                switch v {
+                                case .kozel: Image(systemName: "person.2.fill")
+                                case .block: Image(systemName: "hand.raised.fill")
+                                case .draw: Image(systemName: "tray.and.arrow.down.fill")
+                                case .fives: Text(verbatim: "×5").font(.headline)
+                                }
+                            }
+                            .frame(width: 30)
+                            Text(k(v.rawValue)).font(.system(size: 16, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(on ? ui.onAccent : ui.text)
+                        .padding(.horizontal, 12)
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(on ? ui.accent : ui.panel.opacity(0.82)))
+                    }
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            Text(k("h_" + o.variant.rawValue)).font(.footnote).foregroundStyle(ui.text).frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading)
+            HStack(spacing: 6) {
+                ForEach(0..<4, id: \.self) { l in
+                    let on = o.level == l, d = [1, 3, 5, 6][l]
+                    Button { withAnimation(.spring(response: 0.3)) { o.level = l }; Sfx.shared.play("tick") } label: {
+                        VStack(spacing: 8) {
+                            TileView(a: d, b: d, unit: 38, glow: on ? Color(0xFFD76A) : nil).opacity(on ? 1 : 0.65).offset(y: on ? -6 : 0)
+                            Text(levelName(l)).font(.system(size: 13, weight: .bold)).foregroundStyle(on ? ui.accent : ui.text).lineLimit(1).minimumScaleFactor(0.6)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .accessibilityElement(children: .ignore).accessibilityLabel(k("level") + ": " + levelName(l)).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            if !o.variant.teams { Chips(title: k("players"), items: (2...4).map { n in ("\(n)", o.players == n, { o.players = n }) }) }
+        }
+    }
+}
+
 struct ContentView: View {
     @StateObject private var store = StoreManager()
     @ObservedObject private var lang = AppLang.shared
-    @State private var options = GameOptions.load()
+    @ObservedObject private var theme = Theme.shared
+    @ObservedObject private var update = UpdateCheck.shared
+    @ObservedObject private var ads = AdsState.shared
+    @Environment(\.openURL) private var openURL
+    @State private var options = Store.options
+    @State private var game: Game? = nil
+    @State private var showGame = false
+    @State private var sheet: Sheet? = nil
 
-    @State private var showLocalGame = false
-    @State private var showLobby = false
-    @State private var showPremium = false
-    @State private var showStats = false
-    @State private var showLeague = false
-    @State private var showRules = false
-    @State private var showSettings = false
-
-    private let yard = Color(red: 0.17, green: 0.22, blue: 0.16)
-    private let chalk = Color(red: 0.95, green: 0.94, blue: 0.88)
-    private let brick = Color(red: 0.70, green: 0.27, blue: 0.20)
-    private let olive = Color(red: 0.34, green: 0.40, blue: 0.26)
-    private let gold = Color(red: 0.85, green: 0.68, blue: 0.22)
-
-    private var isTeams: Bool { Domino.VARIANTS[options.variant]?.teams ?? false }
+    enum Sheet: String, Identifiable { case stats, settings, rules, premium, lobby; var id: String { rawValue } }
 
     var body: some View {
+        let ui = theme.ui
         NavigationStack {
             ZStack {
-                yard.ignoresSafeArea()
+                ClothView(id: theme.cloth).ignoresSafeArea()
                 ScrollView {
-                    VStack(spacing: 24) {
-                        languageToggle
-
+                    VStack(spacing: 18) {
+                        topRow
                         header
-
-                        variantGrid
-
-                        Text(variantHelp)
-                            .font(.caption)
-                            .foregroundStyle(chalk.opacity(0.75))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                        playersSection
-
-                        difficultySection
-
-                        playButton
-
-                        nearbyButton
-
-                        utilityRow
-
-                        CrossPromoSection(accent: brick, textColor: chalk, cardFill: olive.opacity(0.35))
+                        if update.available { Button { openURL(UpdateCheck.page) } label: { Wide(icon: "arrow.down.circle.fill", text: k("newVersion"), primary: true) } }
+                        OptionsPicker(o: $options)
+                        Button { Store.options = options; start(Game(options)) } label: { Wide(icon: "play.fill", text: k("play"), primary: true) }
+                        VStack(spacing: 10) {
+                            Button { sheet = .lobby } label: { Wide(icon: "antenna.radiowaves.left.and.right", text: k("netBtn")) }
+                            Button { sheet = .premium } label: { Wide(icon: "crown.fill", text: k("premTitle"), badge: store.isPremium ? "✓" : store.priceText) }
+                        }
+                        Link(destination: SiteLinks.site) { Label(k("otherGames") + " · arestilabs.com", systemImage: "globe").font(.subheadline.weight(.semibold)).foregroundStyle(ui.text) }.padding(.top, 4)
+                        LegalLinks(color: ui.muted)
+                        if ads.privacyOptions && !store.isPremium {
+                            Button(k("adPrivacy")) { Ads.showPrivacyOptions() }.font(.footnote).foregroundStyle(ui.muted)
+                        }
                     }
-                    .padding(20)
+                    .padding(18)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if !store.isPremium { BannerAdView().frame(maxWidth: .infinity) }
-            }
-            .navigationDestination(isPresented: $showLocalGame) {
-                LocalGameView(store: store, options: options)
-            }
-            .navigationDestination(isPresented: $showLobby) {
-                MultiplayerLobbyView(store: store)
-            }
-            .navigationDestination(isPresented: $showStats) {
-                StatsView()
-            }
-            .navigationDestination(isPresented: $showLeague) {
-                LeagueView()
-            }
-            .navigationDestination(isPresented: $showRules) {
-                RulesView()
-            }
-            .navigationDestination(isPresented: $showSettings) {
-                SettingsView(store: store)
-            }
-            .sheet(isPresented: $showPremium) {
-                PremiumView(store: store)
+            .safeAreaInset(edge: .bottom) { if !store.isPremium { BannerAdView().frame(maxWidth: .infinity) } }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showGame) { if let g = game { GameScreen(game: g, store: store) } }
+            .sheet(item: $sheet) { s in
+                Group {
+                    switch s {
+                    case .stats: StatsView()
+                    case .settings: SettingsView(store: store)
+                    case .rules: RulesView()
+                    case .premium: PremiumView(store: store)
+                    case .lobby: LobbyView(store: store, options: $options)
+                    }
+                }
+                .environment(\.layoutDirection, lang.direction)
+                .preferredColorScheme(.dark)
             }
         }
+        .environment(\.layoutDirection, lang.direction)
+        .tint(ui.accent)
         .preferredColorScheme(.dark)
-        .onAppear { Ads.start() }
+        .onAppear {
+            Ads.start()
+            update.check()
+            #if DEBUG
+            openShot()
+            #endif
+        }
     }
 
-    // MARK: - Header
+    private func start(_ g: Game) { game = g; showGame = true }
 
-    private var languageToggle: some View {
-        HStack {
+    private func round(_ icon: String, _ label: String, _ s: Sheet) -> some View {
+        Button { sheet = s } label: { Image(systemName: icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(theme.ui.text).frame(width: 44, height: 44).background(Circle().fill(theme.ui.panel.opacity(0.82))) }.accessibilityLabel(label)
+    }
+
+    private var topRow: some View {
+        HStack(spacing: 10) {
+            round("gearshape.fill", k("settings"), .settings)
+            round("chart.bar.fill", k("stats"), .stats)
+            round("book.fill", k("rulesBtn"), .rules)
             Spacer()
-            Button {
-                AppLang.shared.isRussian.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "globe")
-                    Text(lang.isRussian ? "EN" : "RU")
-                        .fontWeight(.semibold)
+            Menu {
+                ForEach(AppLang.all, id: \.code) { l in
+                    Button { lang.code = l.code } label: { if l.code == lang.code { Label(l.name, systemImage: "checkmark") } else { Text(l.name) } }
                 }
-                .font(.caption)
-                .foregroundStyle(chalk)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule().fill(olive.opacity(0.4))
-                        .overlay(Capsule().stroke(brick.opacity(0.6), lineWidth: 1))
-                )
+            } label: {
+                HStack(spacing: 4) { Image(systemName: "globe"); Text(lang.name).fontWeight(.semibold) }
+                    .font(.footnote).foregroundStyle(theme.ui.text).padding(.horizontal, 14).frame(minHeight: 44).background(Capsule().fill(theme.ui.panel.opacity(0.82)))
             }
         }
     }
 
     private var header: some View {
         VStack(spacing: 6) {
-            Image(systemName: "square.grid.2x2.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(brick)
-            Text(t("DOMINO YARD", "DOMINO YARD"))
-                .font(.system(size: 28, weight: .heavy, design: .serif))
-                .foregroundStyle(chalk)
-                .tracking(3)
-            Text(t("Partners, Block, Draw, All Fives · 2–4 players", "Козёл, блок, с добором, пятёрки · 2–4 игрока"))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(olive)
-                .multilineTextAlignment(.center)
+            HStack(spacing: 0) { TileView(a: 4, b: 6, unit: 30, flat: true); TileView(a: 6, b: 6, unit: 30); TileView(a: 6, b: 1, unit: 30, flat: true) }.environment(\.layoutDirection, .leftToRight)
+            Text(k("title")).font(.system(size: 36, weight: .black, design: .rounded)).foregroundStyle(theme.ui.text).shadow(color: .black.opacity(0.4), radius: 3, y: 2)
+            Text(k("subtitle")).font(.footnote.weight(.semibold)).foregroundStyle(theme.ui.accent).multilineTextAlignment(.center)
         }
     }
 
-    // MARK: - Variant picker (2x2 grid of individual buttons)
-
-    private var variantGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            variantButton(t("Partners", "Козёл"), value: Domino.KOZEL)
-            variantButton(t("Block", "Блок"), value: Domino.BLOCK)
-            variantButton(t("Draw", "С добором"), value: Domino.DRAW)
-            variantButton(t("All Fives", "Пятёрки"), value: Domino.FIVES)
+    #if DEBUG
+    /// Opens a screen for the pictures made by the GitHub build ("-shot kozel_en_suzani"); not in the App Store build.
+    private func openShot() {
+        guard let name = Shots.name else { return }
+        if name == "switch" {  // the language changes while the screen is open
+            lang.code = "ru"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { lang.code = Shots.lang }
+            return
         }
+        lang.code = Shots.lang
+        theme.cloth = Shots.theme
+        options = Store.Options(); options.level = 3
+        if let v = Variant(rawValue: name) { options.variant = v; options.players = v == .draw ? 3 : 2; if v == .fives { theme.tiles = "color" }; let g = Game(options); g.demo(); start(g); return }
+        sheet = Sheet(rawValue: name)
     }
-
-    private func variantButton(_ title: String, value: String) -> some View {
-        let selected = options.variant == value
-        return Button {
-            options.variant = value
-            if Domino.VARIANTS[value]?.teams == true { options.players = 4 }
-        } label: {
-            Text(title)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(chalk)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(selected ? olive.opacity(0.55) : olive.opacity(0.35))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(selected ? gold : chalk.opacity(0.15), lineWidth: selected ? 2 : 1)
-                        )
-                )
-        }
-    }
-
-    private var variantHelp: String {
-        switch options.variant {
-        case Domino.KOZEL:
-            return t("4 players, 2 vs 2 — your partner sits opposite. The losing pair collects points; the first pair to reach 101 loses (the \"goats\").", "4 игрока, 2 на 2 — партнёр сидит напротив. Очки копит проигравшая пара; кто набрал 101 — «козлы».")
-        case Domino.BLOCK:
-            return t("No drawing: can't play — pass. The round winner scores the opponents' pips.", "Без добора: нечем ходить — пропуск. Победитель раунда получает очки с рук соперников.")
-        case Domino.DRAW:
-            return t("Can't play? Draw from the boneyard until you can.", "Нечем ходить — берёте из базара, пока не найдёте подходящую костяшку.")
-        case Domino.FIVES:
-            return t("Score when the open ends add up to a multiple of 5. The first double is a spinner with 4 sides.", "Очки за ход, если сумма концов кратна 5. Первый дубль — «спиннер» на 4 стороны.")
-        default:
-            return ""
-        }
-    }
-
-    // MARK: - Players
-
-    private var playersSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel(t("PLAYERS", "ИГРОКОВ"))
-            if isTeams {
-                teamsPill
-            } else {
-                HStack(spacing: 12) {
-                    chip(t("2", "2"), selected: options.players == 2) { options.players = 2 }
-                    chip(t("3", "3"), selected: options.players == 3) { options.players = 3 }
-                    chip(t("4", "4"), selected: options.players == 4) { options.players = 4 }
-                }
-            }
-        }
-    }
-
-    private var teamsPill: some View {
-        HStack {
-            Spacer()
-            Text(t("2 × 2", "2 × 2"))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(chalk)
-                .padding(.vertical, 12)
-                .padding(.horizontal, 32)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(olive.opacity(0.55))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(gold, lineWidth: 2))
-                )
-            Spacer()
-        }
-    }
-
-    // MARK: - Difficulty
-
-    private var difficultySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionLabel(t("DIFFICULTY", "СЛОЖНОСТЬ"))
-            HStack(spacing: 12) {
-                chip(t("Easy", "Лёгкий"), selected: options.botLevel == 1) { options.botLevel = 1 }
-                chip(t("Medium", "Средний"), selected: options.botLevel == 2) { options.botLevel = 2 }
-                chip(t("Hard", "Сложный"), selected: options.botLevel == 3) { options.botLevel = 3 }
-            }
-        }
-    }
-
-    // MARK: - Primary actions
-
-    private var playButton: some View {
-        Button {
-            options.save()
-            showLocalGame = true
-        } label: {
-            HStack {
-                Image(systemName: "play.fill")
-                Text(t("Play", "Играть")).fontWeight(.bold)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .foregroundStyle(yard)
-            .background(RoundedRectangle(cornerRadius: 14).fill(gold))
-        }
-    }
-
-    private var nearbyButton: some View {
-        Button {
-            if store.isPremium {
-                showLobby = true
-            } else {
-                showPremium = true
-            }
-        } label: {
-            HStack {
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                Text(t("Play Nearby", "Игра рядом")).fontWeight(.semibold)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .foregroundStyle(chalk)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(olive.opacity(0.35))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(chalk.opacity(0.25), lineWidth: 1))
-            )
-        }
-    }
-
-    private var utilityRow: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            smallActionButton(t("League", "Домино-лига"), system: "rosette") { showLeague = true }
-            smallActionButton(t("Stats", "Статистика"), system: "chart.bar.fill") { showStats = true }
-            smallActionButton(t("Rules", "Правила"), system: "book.fill") { showRules = true }
-            smallActionButton(t("Settings", "Настройки"), system: "gearshape.fill") { showSettings = true }
-        }
-    }
-
-    // MARK: - Shared button styles
-
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(chalk)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(selected ? olive.opacity(0.55) : olive.opacity(0.3))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(selected ? gold : chalk.opacity(0.12), lineWidth: selected ? 2 : 1)
-                        )
-                )
-        }
-    }
-
-    private func smallActionButton(_ title: String, system: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: system)
-                Text(title).font(.system(size: 12, weight: .semibold))
-            }
-            .foregroundStyle(chalk)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(olive.opacity(0.3))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(chalk.opacity(0.15), lineWidth: 1))
-            )
-        }
-    }
-
-    private func sectionLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .bold))
-            .foregroundStyle(chalk.opacity(0.55))
-            .tracking(1.2)
-    }
-}
-
-#Preview {
-    ContentView()
+    #endif
 }

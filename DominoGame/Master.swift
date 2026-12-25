@@ -4,7 +4,9 @@ import Foundation
 /// have when he passed or drew. Then it imagines many possible deals of the hidden tiles and plays each candidate move to the end
 /// of the round in all of them. The same algorithm as in the Android game. Inside: a hand is a bit mask over the 28 tiles.
 struct Master {
-    private static let A = Tile.all.map { $0.a }, B = Tile.all.map { $0.b }
+    // two declarations: with both closures in one the compiler gave B the values of A
+    private static let A = Tile.all.map { $0.a }
+    private static let B = Tile.all.map { $0.b }
     private static let index: [Int] = { var x = [Int](repeating: 0, count: 49); for (i, t) in Tile.all.enumerated() { x[t.id] = i }; return x }()
     private static let suits: [Int] = (0...6).map { v in Tile.all.enumerated().reduce(0) { $0 | ($1.element.a == v || $1.element.b == v ? 1 << $1.offset : 0) } }
 

@@ -11,12 +11,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir /tmp/t; cp DominoGame/Engine.swift DominoGame/Master*.swift DominoGame/Layout.swift /tmp/t; cp tools/engine_test.swift /tmp/t/main.swift
-          cd /tmp/t; swiftc -O *.swift -o t; ./t || { python3 - <<'E'
-          s = open('Master.swift').read()
-          s = s.replace('            var bt = -1, ba = 0, bv = -1\n', '            var bt = -1, ba = 0, bv = -1; let m0 = m; var tr = ""\n')
-          s = s.replace('                    let e = ends[a]\n', '                    let e = ends[a]; tr += "t\\(t) a\\(a) e\\(e) A\\(A[t]) B\\(B[t]);"\n', 1)
-          s = s.replace('                    if v > bv {', '                    tr += "v\\(v) "\n                    if v > bv {')
-          s = s.replace('            play(p, bt, ba)\n', '            if bt < 0 { print("DBG", p, c, m0, hands, ends, A, B, tr); fflush(stdout) }\n            play(p, bt, ba)\n')
-          open('Master.swift', 'w').write(s)
-          E
-          swiftc *.swift -o d && ./d; }
+          cd /tmp/t; swiftc -O *.swift -o t && ./t

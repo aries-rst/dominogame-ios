@@ -81,9 +81,11 @@ jobs:
 
       - name: Resolve Swift Package dependencies
         run: |
-          xcodebuild -resolvePackageDependencies \
-            -project DominoGame.xcodeproj \
-            -scheme DominoGame
+          for i in 1 2 3 4; do  # the download from GitHub sometimes breaks off
+            xcodebuild -resolvePackageDependencies -project DominoGame.xcodeproj -scheme DominoGame && exit 0
+            rm -rf ~/Library/Caches/org.swift.swiftpm; sleep 15
+          done
+          exit 1
 
       - name: Import signing certificate & provisioning profile
         env:

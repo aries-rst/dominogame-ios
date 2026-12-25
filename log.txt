@@ -1,0 +1,33 @@
+phone iPhone 17 Pro Max iOS 26.5
+kozel_en_wood 61s 4014010
+kozel_ru_wood 11s 3998102
+fives_en_samarkand 90s 4290217
+fives_ru_samarkand 57s 4262877
+draw_en_felt 16s 3914889
+draw_ru_felt 29s 3964942
+block_en_suzani 14s 4507610
+block_ru_suzani 18s 4493297
+home_en 13s 3357076
+home_ru 10s 3354151
+home_uk_samarkand 10s 3558439
+kozel_ar_samarkand 51s 4263167
+stats_ru 9s 406032
+settings_uk 10s 1107568
+rules_en 9s 571312
+premium_ja 19s 446418
+lobby_en 12s 484061
+lobby_ru 9s 487181
+switch_id 9s 3355975
+ipad iPad Pro 13-inch (M5) (16GB) iOS 26.5
+kozel_en_wood 101s 5997743
+kozel_ru_wood 19s 5998625
+fives_en_samarkand 16s 6355778
+fives_ru_samarkand 16s 6391259
+draw_en_felt 12s 5870378
+draw_ru_felt 17s 5902240
+home_en 11s 5661297
+home_ru 9s 5658217
+small iPhone SE (3rd generation) iOS 26.5
+home_de 25s 987465
+fives_ru 35s 1175182
+kozel_uz 10s 1189740

@@ -1,0 +1,66 @@
+[
+{
+"shots": [
+"kozel_{}_wood"
+],
+"dev": [
+"phone",
+"ipad"
+],
+"bg": "#1B5E63",
+"en": "Dominoes:\npartners, 2 on 2",
+"ru": "Козёл:\nдвое на двое"
+},
+{
+"shots": [
+"home_{}"
+],
+"dev": [
+"phone",
+"ipad"
+],
+"bg": "#7A1F2B",
+"en": "Four games,\nfour bot levels",
+"ru": "Четыре игры,\nчетыре уровня бота"
+},
+{
+"shots": [
+"fives_{}_samarkand"
+],
+"dev": [
+"phone",
+"ipad"
+],
+"bg": "#8A5A14",
+"en": "All Fives\nwith a spinner",
+"ru": "Пятёрки\nс крестом"
+},
+{
+"shots": [
+"draw_{}_felt"
+],
+"dev": [
+"phone",
+"ipad"
+],
+"bg": "#5B2E12",
+"en": "Draw from\nthe boneyard",
+"ru": "С добором\nиз базара"
+},
+{
+"shots": [
+"block_{}_suzani"
+],
+"bg": "#1F3F7A",
+"en": "Block:\none on one",
+"ru": "Блок:\nбез добора"
+},
+{
+"shots": [
+"lobby_{}"
+],
+"bg": "#3D2A5E",
+"en": "Play nearby\nwithout internet",
+"ru": "Игра рядом\nбез интернета"
+}
+]

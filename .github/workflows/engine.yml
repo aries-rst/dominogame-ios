@@ -11,4 +11,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           mkdir /tmp/t; cp DominoGame/Engine.swift DominoGame/Master*.swift DominoGame/Layout.swift /tmp/t; cp tools/engine_test.swift /tmp/t/main.swift
-          cd /tmp/t; swiftc -O *.swift -o t; ./t || { swiftc *.swift -o d && ./d; }
+          cd /tmp/t; swiftc -O *.swift -o t; ./t || { sed -i 's/^            play(p, bt, ba)/            if bt < 0 { print("DBG", p, c, hands, ends, len, A.count, SUIT, n, turn, spin, firstA, firstB); fflush(stdout) }\n            play(p, bt, ba)/' Master.swift; swiftc *.swift -o d && ./d; }

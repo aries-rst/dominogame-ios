@@ -8,7 +8,7 @@
 "ipad"
 ],
 "bg": "#1B5E63",
-"en": "Dominoes:\npartners, 2 on 2",
+"en": "Partners:\ntwo against two",
 "ru": "Козёл:\nдвое на двое"
 },
 {
@@ -21,7 +21,19 @@
 ],
 "bg": "#7A1F2B",
 "en": "Four games,\nfour bot levels",
-"ru": "Четыре игры,\nчетыре уровня бота"
+"ru": "Четыре игры,\nчетыре уровня бота",
+"cut_phone": [
+0.075,
+0.712
+],
+"cut_ipad": [
+0.03,
+0.485
+],
+"cutx_ipad": [
+0.22,
+0.78
+]
 },
 {
 "shots": [

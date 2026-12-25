@@ -66,7 +66,7 @@ struct GameScreen: View {
             let row = i / perRow, inRow = min(perRow, v.hand.count - row * perRow)
             return CGPoint(x: size.width / 2 + (CGFloat(i % perRow) - CGFloat(inRow - 1) / 2) * (unit + 6), y: size.height - 12 - handH + unit + CGFloat(row) * (unit * 2 + 8))
         }
-        var line: CGFloat { size.height - 12 - 72 * s - 22 * s }
+        var line: CGFloat { size.height - 12 - max(72 * s, handH) - 22 * s }
         var actions: CGFloat { line - 34 * s }
         var status: CGFloat { actions - 36 * s }
         var field: CGRect { let y = top + seatsH + 12 * s; return CGRect(x: 6, y: y, width: size.width - 12, height: status - 16 * s - y) }
@@ -154,7 +154,7 @@ struct GameScreen: View {
 
     /// Everybody's way to the target.
     private func scores(_ v: Seen, _ s: CGFloat) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 16) {
             ForEach(v.scores.indices, id: \.self) { i in
                 VStack(spacing: 3 * s) {
                     HStack(spacing: 4) {
